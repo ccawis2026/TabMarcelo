@@ -1,0 +1,245 @@
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+#define MAX_ELEM 50
+#define TAM_STR 32
+
+typedef struct {
+    char itens[MAX_ELEM][TAM_STR];
+    int tamanho;
+} Conjunto;
+
+typedef struct {
+    char a[TAM_STR];
+    char b[TAM_STR];
+} Par;
+
+void inicializarConjunto(Conjunto *c) {
+    c->tamanho = 0;
+}
+
+int buscarLinear(const Conjunto *c, const char *valor) {
+    for (int i = 0; i < c->tamanho; i++) {
+        if (strcmp(c->itens[i], valor) == 0) return i;
+    }
+    return -1;
+}
+
+void adicionarElemento(Conjunto *c, const char *valor) {
+    if (c->tamanho < MAX_ELEM && buscarLinear(c, valor) == -1) {
+        strncpy(c->itens[c->tamanho], valor, TAM_STR - 1);
+        c->itens[c->tamanho][TAM_STR - 1] = '\0';
+        c->tamanho++;
+    }
+}
+
+void preencherConjunto(Conjunto *c, const char *elems[], int n) {
+    inicializarConjunto(c);
+    for (int i = 0; i < n; i++) adicionarElemento(c, elems[i]);
+}
+
+void imprimirConjunto(const char *nome, const Conjunto *c) {
+    printf("%s = { ", nome);
+    for (int i = 0; i < c->tamanho; i++) {
+        printf("%s", c->itens[i]);
+        if (i < c->tamanho - 1) printf(", ");
+    }
+    printf(" }\n");
+}
+
+void ordenarConjunto(Conjunto *c) {
+    char temp[TAM_STR];
+    for (int i = 0; i < c->tamanho - 1; i++) {
+        for (int j = 0; j < c->tamanho - i - 1; j++) {
+            if (strcmp(c->itens[j], c->itens[j + 1]) > 0) {
+                strcpy(temp, c->itens[j]);
+                strcpy(c->itens[j], c->itens[j + 1]);
+                strcpy(c->itens[j + 1], temp);
+            }
+        }
+    }
+}
+
+int buscaBinaria(const Conjunto *c, const char *alvo) {
+    int esq = 0, dir = c->tamanho - 1;
+    while (esq <= dir) {
+        int meio = esq + (dir - esq) / 2;
+        int cmp = strcmp(c->itens[meio], alvo);
+        if (cmp == 0) return meio;
+        else if (cmp < 0) esq = meio + 1;
+        else dir = meio - 1;
+    }
+    return -1;
+}
+
+Conjunto uniao(const Conjunto *A, const Conjunto *B) {
+    Conjunto res;
+    inicializarConjunto(&res);
+    for (int i = 0; i < A->tamanho; i++) adicionarElemento(&res, A->itens[i]);
+    for (int i = 0; i < B->tamanho; i++) adicionarElemento(&res, B->itens[i]);
+    ordenarConjunto(&res);
+    return res;
+}
+
+Conjunto intersecao(const Conjunto *A, const Conjunto *B) {
+    Conjunto res;
+    inicializarConjunto(&res);
+    for (int i = 0; i < A->tamanho; i++)
+        if (buscarLinear(B, A->itens[i]) != -1) adicionarElemento(&res, A->itens[i]);
+    ordenarConjunto(&res);
+    return res;
+}
+
+Conjunto diferenca(const Conjunto *A, const Conjunto *B) {
+    Conjunto res;
+    inicializarConjunto(&res);
+    for (int i = 0; i < A->tamanho; i++)
+        if (buscarLinear(B, A->itens[i]) == -1) adicionarElemento(&res, A->itens[i]);
+    ordenarConjunto(&res);
+    return res;
+}
+
+Conjunto complementar(const Conjunto *U, const Conjunto *A) {
+    return diferenca(U, A);
+}
+
+int conjuntosIguais(const Conjunto *X, const Conjunto *Y) {
+    if (X->tamanho != Y->tamanho) return 0;
+    for (int i = 0; i < X->tamanho; i++)
+        if (buscarLinear(Y, X->itens[i]) == -1) return 0;
+    return 1;
+}
+
+void analisarRelacaoFuncao(const char *titulo, const Conjunto *A, const Conjunto *B,
+                           const Par pares[], int qtdPares) {
+    printf("\n--- %s ---\n", titulo);
+    imprimirConjunto("A", A);
+    imprimirConjunto("B", B);
+    printf("Relacao: ");
+    for (int p = 0; p < qtdPares; p++)
+        printf("(%s, %s)%s", pares[p].a, pares[p].b, p < qtdPares - 1 ? ", " : "\n");
+
+    for (int p = 0; p < qtdPares; p++) {
+        if (buscarLinear(A, pares[p].a) == -1 || buscarLinear(B, pares[p].b) == -1) {
+            printf("O par (%s, %s) nao pertence a A x B. Nao e relacao de A em B.\n",
+                   pares[p].a, pares[p].b);
+            return;
+        }
+    }
+
+    for (int i = 0; i < A->tamanho; i++) {
+        int cont = 0;
+        for (int p = 0; p < qtdPares; p++)
+            if (strcmp(pares[p].a, A->itens[i]) == 0) cont++;
+        if (cont != 1) {
+            printf("NAO e funcao: o elemento %s de A sai %d vez(es).\n", A->itens[i], cont);
+            return;
+        }
+    }
+    printf("E funcao f: A -> B.\n");
+
+    int injetora = 1;
+    for (int i = 0; i < qtdPares && injetora; i++)
+        for (int j = i + 1; j < qtdPares; j++)
+            if (strcmp(pares[i].b, pares[j].b) == 0) { injetora = 0; break; }
+
+    int sobrejetora = 1;
+    for (int i = 0; i < B->tamanho && sobrejetora; i++) {
+        int atingido = 0;
+        for (int p = 0; p < qtdPares; p++)
+            if (strcmp(pares[p].b, B->itens[i]) == 0) { atingido = 1; break; }
+        if (!atingido) sobrejetora = 0;
+    }
+
+    int bijetora = injetora && sobrejetora;
+
+    printf("Injetora:    %s\n", injetora ? "SIM" : "NAO");
+    printf("Sobrejetora: %s\n", sobrejetora ? "SIM" : "NAO");
+    printf("Bijetora:    %s\n", bijetora ? "SIM" : "NAO");
+}
+
+int main(void) {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
+    const char *eU[] = {"1", "2", "3", "4", "α", "β", "γ", "π"};
+    const char *eA[] = {"1", "2", "3", "4", "π"};
+    const char *eB[] = {"4", "π", "α", "β", "γ"};
+
+    Conjunto U, A, B;
+    preencherConjunto(&U, eU, 8);
+    preencherConjunto(&A, eA, 5);
+    preencherConjunto(&B, eB, 5);
+
+    ordenarConjunto(&U);
+    ordenarConjunto(&A);
+    ordenarConjunto(&B);
+
+    printf("--- Conjuntos Iniciais (Ordenados) ---\n");
+    imprimirConjunto("U", &U);
+    imprimirConjunto("A", &A);
+    imprimirConjunto("B", &B);
+
+    Conjunto un    = uniao(&A, &B);
+    Conjunto inter = intersecao(&A, &B);
+    Conjunto difAB = diferenca(&A, &B);
+    Conjunto difBA = diferenca(&B, &A);
+    Conjunto compA = complementar(&U, &A);
+    Conjunto compB = complementar(&U, &B);
+
+    printf("\n--- Operacoes com Conjuntos ---\n");
+    imprimirConjunto("A ∪ B", &un);
+    imprimirConjunto("A ∩ B", &inter);
+    imprimirConjunto("A / B", &difAB);
+    imprimirConjunto("B / A", &difBA);
+    printf("A / B == B / A ? %s\n", conjuntosIguais(&difAB, &difBA) ? "SIM" : "NAO");
+    imprimirConjunto("A^c", &compA);
+    imprimirConjunto("B^c", &compB);
+
+    printf("\n--- Busca em Conjunto ---\n");
+    const char *procurar[] = {"π", "γ"};
+    for (int i = 0; i < 2; i++) {
+        int pos = buscaBinaria(&A, procurar[i]);
+        if (pos != -1) printf("'%s' encontrado em A no indice %d.\n", procurar[i], pos);
+        else           printf("'%s' NAO encontrado em A.\n", procurar[i]);
+    }
+
+    Conjunto X, Y;
+
+    const char *r1A[] = {"1", "2", "3"};
+    const char *r1B[] = {"α", "β", "γ"};
+    Par r1[] = {{"1", "α"}, {"2", "β"}, {"3", "γ"}};
+    preencherConjunto(&X, r1A, 3);
+    preencherConjunto(&Y, r1B, 3);
+    analisarRelacaoFuncao("Relacao A -> B", &X, &Y, r1, 3);
+
+    const char *injA[] = {"1", "2", "3"};
+    const char *injB[] = {"α", "β", "γ", "π"};
+    Par inj[] = {{"1", "α"}, {"2", "β"}, {"3", "γ"}};
+    preencherConjunto(&X, injA, 3);
+    preencherConjunto(&Y, injB, 4);
+    analisarRelacaoFuncao("Exemplo de Funcao Injetora", &X, &Y, inj, 3);
+
+    const char *sobA[] = {"1", "2", "3", "4"};
+    const char *sobB[] = {"α", "β", "γ"};
+    Par sob[] = {{"1", "α"}, {"2", "β"}, {"3", "γ"}, {"4", "γ"}};
+    preencherConjunto(&X, sobA, 4);
+    preencherConjunto(&Y, sobB, 3);
+    analisarRelacaoFuncao("Exemplo de Funcao Sobrejetora", &X, &Y, sob, 4);
+
+    const char *bijA[] = {"1", "2"};
+    const char *bijB[] = {"α", "β"};
+    Par bij[] = {{"1", "α"}, {"2", "β"}};
+    preencherConjunto(&X, bijA, 2);
+    preencherConjunto(&Y, bijB, 2);
+    analisarRelacaoFuncao("Exemplo de Funcao Bijetora", &X, &Y, bij, 2);
+
+    return 0;
+}
